@@ -62,9 +62,10 @@ class RecipeGrid extends StatelessWidget {
       itemBuilder: (context, index) {
         final recipe = recipes[index];
         return RecipeCard(
-          recipe: recipe,
-          onTap: () {
-          },
+          titulo: recipe.titulo,
+          descripcion: recipe.instrucciones,
+          ingredientCount: recipe.ingredientIds.length,
+          onTap: () {},
         );
       },
     );

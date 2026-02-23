@@ -2,11 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import '../../../../shared/widgets/error_widget.dart';
-import '../../../../shared/widgets/loading_widget.dart';
-import '../../../../shared/widgets/responsive_builder_widget.dart';
 import '../controllers/recipes_controller.dart';
-import '../widgets/recipe_grid.dart';
-import '../widgets/recipe_list.dart';
+import '../widgets/recipe_card.dart';
 
 class RecipesPage extends StatefulWidget {
   const RecipesPage({super.key});
@@ -16,33 +13,34 @@ class RecipesPage extends StatefulWidget {
 }
 
 class _RecipesPageState extends State<RecipesPage> {
+  late final RecipesController _controller;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final controller = context.read<RecipesController>();
-      controller.addListener(_onControllerUpdate);
-      controller.loadRecipes();
+      _controller = context.read<RecipesController>();
+      _controller.addListener(_onControllerUpdate);
+      _controller.loadRecipes();
     });
   }
 
   @override
   void dispose() {
-    context.read<RecipesController>().removeListener(_onControllerUpdate);
+    _controller.removeListener(_onControllerUpdate);
     super.dispose();
   }
 
   void _onControllerUpdate() {
-    final controller = context.read<RecipesController>();
-    if (controller.status == RecipesStatus.error && mounted) {
+    if (_controller.status == RecipesStatus.error && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(controller.errorMessage),
+          content: Text(_controller.errorMessage),
           backgroundColor: Theme.of(context).colorScheme.error,
           action: SnackBarAction(
             label: 'Reintentar',
             textColor: Colors.white,
-            onPressed: () => controller.retry(),
+            onPressed: () => _controller.retry(),
           ),
           duration: const Duration(seconds: 5),
         ),
@@ -66,34 +64,140 @@ class _RecipesPageState extends State<RecipesPage> {
       ),
       body: Consumer<RecipesController>(
         builder: (context, controller, child) {
-          if (controller.status == RecipesStatus.loading) {
-            return const LoadingWidget();
-          }
+          switch (controller.status) {
+            case RecipesStatus.loading:
+            case RecipesStatus.initial:
+              return _buildLoadingIndicator();
 
-          if (controller.status == RecipesStatus.error) {
-            return ErrorDisplayWidget(
-              message: controller.errorMessage,
-              onRetry: controller.retry,
-            );
-          }
+            case RecipesStatus.error:
+              return ErrorDisplayWidget(
+                message: controller.errorMessage,
+                onRetry: controller.retry,
+              );
 
-          return ResponsiveBuilderWidget(
-            mobile: RecipeList(recipes: controller.recipes),
-            tablet: RecipeGrid(
-              recipes: controller.recipes,
-              crossAxisCount: 3,
-            ),
-            desktop: RecipeGrid(
-              recipes: controller.recipes,
-              crossAxisCount: 4,
-            ),
-          );
+            case RecipesStatus.success:
+              if (controller.recipes.isEmpty) {
+                return _buildEmptyState(context);
+              }
+              return _buildResponsiveLayout(controller);
+          }
         },
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showCreateRecipeDialog(context),
         icon: const Icon(Icons.add),
         label: const Text('Nueva Receta'),
+      ),
+    );
+  }
+
+  Widget _buildLoadingIndicator() {
+    return const Center(
+      child: CircularProgressIndicator(),
+    );
+  }
+
+  Widget _buildEmptyState(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.all(32.w),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: EdgeInsets.all(24.w),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.restaurant_menu,
+                size: 80.sp,
+                color: Theme.of(context).colorScheme.secondary,
+              ),
+            ),
+            SizedBox(height: 32.h),
+            Text(
+              '¡No hay recetas aún!',
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+              textAlign: TextAlign.center,
+            ),
+            SizedBox(height: 16.h),
+            Text(
+              'Crea tu primera receta y comienza a cocinar platillos deliciosos con los ingredientes de tu despensa',
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+              textAlign: TextAlign.center,
+            ),
+            SizedBox(height: 32.h),
+            FilledButton.icon(
+              onPressed: () => _showCreateRecipeDialog(context),
+              icon: const Icon(Icons.add),
+              label: const Text('Crear Receta'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildResponsiveLayout(RecipesController controller) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isPhone = constraints.maxWidth < 600;
+
+        if (isPhone) {
+          return _buildListView(controller);
+        } else {
+          return _buildGridView(controller, constraints.maxWidth);
+        }
+      },
+    );
+  }
+
+  Widget _buildListView(RecipesController controller) {
+    return RefreshIndicator(
+      onRefresh: () => controller.loadRecipes(),
+      child: ListView.builder(
+        padding: EdgeInsets.all(16.w),
+        itemCount: controller.recipes.length,
+        itemBuilder: (context, index) {
+          final recipe = controller.recipes[index];
+          return Padding(
+            padding: EdgeInsets.only(bottom: 12.h),
+            child: RecipeCard(recipe: recipe),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildGridView(RecipesController controller, double width) {
+    int crossAxisCount = 2;
+    if (width >= 900) {
+      crossAxisCount = 4;
+    } else if (width >= 700) {
+      crossAxisCount = 3;
+    }
+
+    return RefreshIndicator(
+      onRefresh: () => controller.loadRecipes(),
+      child: GridView.builder(
+        padding: EdgeInsets.all(16.w),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: crossAxisCount,
+          crossAxisSpacing: 16.w,
+          mainAxisSpacing: 16.h,
+          childAspectRatio: 0.75,
+        ),
+        itemCount: controller.recipes.length,
+        itemBuilder: (context, index) {
+          final recipe = controller.recipes[index];
+          return RecipeCard(recipe: recipe);
+        },
       ),
     );
   }

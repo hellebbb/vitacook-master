@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import '../../config/constants/api_constants.dart';
 import '../error/exceptions.dart';
+import 'api_interceptor.dart';
+import 'error_handler_interceptor.dart';
 
 class DioClient {
   final Dio _dio;
@@ -8,18 +10,18 @@ class DioClient {
   DioClient(this._dio) {
     _dio
       ..options.baseUrl = ApiConstants.baseUrl
-      ..options.connectTimeout = const Duration(milliseconds: ApiConstants.connectionTimeout)
-      ..options.receiveTimeout = const Duration(milliseconds: ApiConstants.receiveTimeout)
+      ..options.connectTimeout =
+          const Duration(milliseconds: ApiConstants.connectionTimeout)
+      ..options.receiveTimeout =
+          const Duration(milliseconds: ApiConstants.receiveTimeout)
       ..options.headers = {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
       }
-      ..interceptors.add(LogInterceptor(
-        request: true,
-        requestBody: true,
-        responseBody: true,
-        error: true,
-      ));
+      ..interceptors.addAll([
+        ApiInterceptor(),
+        ErrorHandlerInterceptor(),
+      ]);
   }
 
   Future<dynamic> get(

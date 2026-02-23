@@ -3,7 +3,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.db.database import engine, SessionLocal
 from app.models.ingredient import Ingredient
+from app.models.recipe import Recipe
 from app.api.pantry import router as pantry_router
+from app.api.recipes import router as recipes_router
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -21,6 +23,7 @@ if settings.BACKEND_CORS_ORIGINS:
     )
 
 app.include_router(pantry_router, prefix=settings.API_V1_STR)
+app.include_router(recipes_router, prefix=settings.API_V1_STR)
 
 
 @app.on_event("startup")

@@ -20,8 +20,34 @@ class _RecipesPageState extends State<RecipesPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<RecipesController>().loadRecipes();
+      final controller = context.read<RecipesController>();
+      controller.addListener(_onControllerUpdate);
+      controller.loadRecipes();
     });
+  }
+
+  @override
+  void dispose() {
+    context.read<RecipesController>().removeListener(_onControllerUpdate);
+    super.dispose();
+  }
+
+  void _onControllerUpdate() {
+    final controller = context.read<RecipesController>();
+    if (controller.status == RecipesStatus.error && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(controller.errorMessage),
+          backgroundColor: Theme.of(context).colorScheme.error,
+          action: SnackBarAction(
+            label: 'Reintentar',
+            textColor: Colors.white,
+            onPressed: () => controller.retry(),
+          ),
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    }
   }
 
   @override

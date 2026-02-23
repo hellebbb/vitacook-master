@@ -20,8 +20,34 @@ class _PantryPageState extends State<PantryPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<PantryController>().loadPantryIngredients();
+      final controller = context.read<PantryController>();
+      controller.addListener(_onControllerUpdate);
+      controller.loadPantryIngredients();
     });
+  }
+
+  @override
+  void dispose() {
+    context.read<PantryController>().removeListener(_onControllerUpdate);
+    super.dispose();
+  }
+
+  void _onControllerUpdate() {
+    final controller = context.read<PantryController>();
+    if (controller.status == PantryStatus.error && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(controller.errorMessage),
+          backgroundColor: Theme.of(context).colorScheme.error,
+          action: SnackBarAction(
+            label: 'Reintentar',
+            textColor: Colors.white,
+            onPressed: () => controller.retry(),
+          ),
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    }
   }
 
   @override
